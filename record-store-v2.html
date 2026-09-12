@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Crate — Record Store</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #f2e9d4;
+    --card-bg: #fbf6ea;
+    --ink: #2a2018;
+    --wood: #7a4b28;
+    --wood-dk: #4f3018;
+    --stamp: #a13a28;
+    --muted: #6b5c40;
+    --line: #d8c7a0;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Courier Prime", monospace;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, select, input{ font-family: inherit; }
+  button{ cursor:pointer; }
+  :focus-visible{ outline: 2px solid var(--stamp); outline-offset: 2px; }
+  img{ display:block; max-width:100%; }
+  .marker{ font-family: "Permanent Marker", cursive; }
+
+  /* ---------- Header ---------- */
+  header{ padding: 20px 28px 0; }
+  .top-row{
+    display:flex; align-items:center; justify-content: space-between;
+    flex-wrap: wrap; gap: 14px; margin-bottom: 14px;
+  }
+  .sign{
+    font-family: "Permanent Marker", cursive;
+    font-size: 32px;
+    color: var(--wood-dk);
+    transform: rotate(-1deg);
+    line-height: 1;
+  }
+  .sign span{ color: var(--stamp); }
+
+  .header-actions{ display:flex; gap: 10px; flex-wrap: wrap; }
+  .tag-btn{
+    border: 2px solid var(--ink);
+    border-radius: 3px;
+    background: var(--card-bg);
+    color: var(--ink);
+    padding: 10px 16px;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: .5px;
+    box-shadow: 2px 2px 0 rgba(20,12,4,0.35);
+    transition: transform .1s ease, box-shadow .1s ease;
+    white-space: nowrap;
+  }
+  .tag-btn:active{ transform: translate(1px,1px); box-shadow: 1px 1px 0 rgba(20,12,4,0.35); }
+  .tag-btn.stamp-btn{ color: var(--stamp); border-color: var(--stamp); }
+  .tag-btn:disabled{ opacity:.5; cursor:not-allowed; }
+
+  .tabs{ display:flex; gap:0; border-bottom: 2px solid var(--ink); margin-bottom: 14px; }
+  .tab{
+    background: none; border:none;
+    padding: 10px 4px; margin-right: 22px;
+    font-size: 13px; font-weight:700; letter-spacing: .5px;
+    color: var(--muted);
+    border-bottom: 3px solid transparent;
+    position: relative; top: 2px;
+  }
+  .tab.active{ color: var(--ink); border-bottom-color: var(--stamp); }
+  .tab .count{ color: var(--muted); font-weight:400; }
+
+  .filter-row{
+    display:flex; gap: 12px; flex-wrap: wrap; align-items:center;
+    margin-bottom: 16px;
+  }
+  .search-box{
+    display:flex; align-items:center; gap:8px;
+    background: var(--card-bg);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 9px 12px;
+    flex: 1 1 200px;
+    max-width: 280px;
+  }
+  .search-box svg{ opacity:.5; flex-shrink:0; }
+  .search-box input{ border:none; background:transparent; width:100%; font-size:12px; color: var(--ink); }
+  .search-box input:focus{ outline:none; }
+
+  select.sort-select{
+    background: var(--card-bg);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 9px 10px;
+    font-size: 12px;
+    color: var(--ink);
+  }
+
+  /* ---------- Ticket ---------- */
+  .ticket{
+    display:none; align-items:center; gap: 10px;
+    background: var(--card-bg);
+    border: 2px dashed var(--wood);
+    border-radius: 3px;
+    padding: 9px 14px;
+    font-size: 12px; letter-spacing: .3px;
+    color: var(--wood-dk);
+    max-width: 460px;
+    margin-bottom: 4px;
+  }
+  .ticket.show{ display:flex; }
+  .ticket b{ color: var(--stamp); }
+  .ticket .clear-btn{ background:none; border:none; color: var(--muted); font-size: 15px; line-height:1; margin-left:auto; }
+  .ticket .clear-btn:hover{ color: var(--stamp); }
+
+  /* ---------- Grid ---------- */
+  main{ padding: 4px 28px 60px; }
+  .grid{ display:grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 26px 20px; }
+
+  .record-card{ position:relative; }
+  .art{
+    position:relative; aspect-ratio: 1/1;
+    background: var(--card-bg);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    overflow: hidden;
+    box-shadow: 0 3px 8px rgba(20,12,4,0.18);
+    transition: transform .18s ease, box-shadow .18s ease;
+    cursor: pointer;
+  }
+  .record-card:hover .art{ transform: translateY(-4px); box-shadow: 0 12px 22px rgba(20,12,4,0.3); }
+  .art img{ width:100%; height:100%; object-fit: contain; background: var(--card-bg); }
+  .art .blank-fallback{ width:100%; height:100%; display:flex; align-items:center; justify-content:center; background: #e9dfc4; }
+  .art .blank-fallback .stamp-initial{
+    font-family: "Permanent Marker", cursive;
+    font-size: 32px; color: var(--stamp);
+    border: 3px solid var(--stamp); border-radius: 50%;
+    width: 58px; height:58px;
+    display:flex; align-items:center; justify-content:center;
+    opacity:.8; transform: rotate(-8deg);
+  }
+
+  .record-card.is-playing .art{ box-shadow: 0 0 0 3px var(--stamp), 0 12px 22px rgba(20,12,4,0.3); }
+  .record-card.scanning .art{ box-shadow: 0 0 0 3px var(--ink); }
+  .record-card.packed .art{ box-shadow: 0 0 0 3px var(--wood), 0 12px 22px rgba(20,12,4,0.3); }
+
+  .now-badge{
+    position:absolute; top:6px; left:6px;
+    background: var(--stamp); color: var(--card-bg);
+    font-size: 9px; font-weight:700; letter-spacing:.5px;
+    padding: 3px 7px; border-radius: 2px; z-index: 3;
+  }
+
+  .card-overlay{
+    position:absolute; inset:0;
+    display:flex; align-items:flex-end; justify-content:space-between;
+    padding: 6px; opacity: 0; transition: opacity .15s ease; z-index: 2;
+  }
+  .record-card:hover .card-overlay, .record-card:focus-within .card-overlay{ opacity:1; }
+  .icon-btn{
+    background: rgba(20,12,4,0.75); border: none; color: var(--card-bg);
+    width: 26px; height:26px; border-radius: 3px; font-size: 12px;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+  .icon-btn:hover{ background: var(--stamp); }
+  .icon-btn.del-btn{ position:absolute; top:6px; right:6px; }
+
+  .caption{ padding: 8px 2px 0; }
+  .caption .title{
+    font-family: "Permanent Marker", cursive;
+    font-size: 16px; line-height:1.25;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .caption .meta{ font-size: 10px; color: var(--muted); margin-top:2px; }
+
+  /* ---------- Empty state ---------- */
+  .empty-state{ text-align:center; padding: 80px 20px; color: var(--wood-dk); grid-column: 1 / -1; }
+  .empty-state h2{ font-family: "Permanent Marker", cursive; font-size: 26px; margin-bottom: 8px; }
+  .empty-state p{ font-size: 13px; margin-bottom: 20px; color: var(--muted); }
+
+  /* ---------- Overlays / modals ---------- */
+  .overlay{
+    position: fixed; inset:0; background: rgba(20,12,4,0.6);
+    display:flex; align-items:center; justify-content:center;
+    z-index: 100; padding: 20px;
+  }
+  .overlay.hidden{ display:none; }
+
+  .detail-card{
+    background: var(--card-bg); color: var(--ink);
+    width: 100%; max-width: 420px; max-height: 92vh; overflow-y: auto;
+    border-radius: 3px; box-shadow: 0 30px 60px rgba(0,0,0,0.5);
+    border: 1px solid var(--line); position: relative;
+  }
+  .detail-close{
+    position:absolute; top:10px; right:10px;
+    background: rgba(20,12,4,0.7); color: var(--card-bg);
+    border:none; width:28px; height:28px; border-radius:50%; font-size:16px; z-index:5;
+  }
+  .detail-art{
+    width:100%; aspect-ratio: 1/1; background: #e9dfc4;
+    display:flex; align-items:center; justify-content:center;
+    border-bottom: 1px solid var(--line); overflow:hidden;
+  }
+  .detail-art img{ width:100%; height:100%; object-fit: contain; }
+  .detail-art .stamp-initial{
+    font-family: "Permanent Marker", cursive;
+    font-size: 54px; color: var(--stamp);
+    border: 4px solid var(--stamp); border-radius: 50%;
+    width: 96px; height:96px;
+    display:flex; align-items:center; justify-content:center;
+    opacity:.8; transform: rotate(-8deg);
+  }
+  .detail-info{ padding: 18px 20px 20px; }
+  .detail-info h2{ font-family:"Permanent Marker", cursive; font-size: 26px; margin: 0 0 4px; }
+  .detail-info .artist{ font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .detail-info .tags{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom: 16px; }
+  .detail-info .tag{ font-size: 10px; background: var(--stamp); color: var(--card-bg); padding: 3px 8px; border-radius:2px; letter-spacing:.3px; }
+  .detail-info .tag.year-tag{ background: var(--wood); }
+  .detail-info .tag.time-tag{ background: var(--muted); }
+  .detail-actions{ display:flex; flex-direction:column; gap:8px; }
+  .detail-actions .tag-btn{ width:100%; text-align:center; }
+
+  /* Add form */
+  .order-slip{
+    background: var(--card-bg); color: var(--ink);
+    width: 100%; max-width: 380px; max-height: 92vh; overflow-y: auto;
+    border-radius: 3px; box-shadow: 0 30px 60px rgba(0,0,0,0.5);
+    padding: 28px 26px 22px; border: 1px solid var(--line);
+  }
+  .order-slip h2{ font-family:"Permanent Marker", cursive; font-size: 26px; margin-bottom:3px; }
+  .order-slip .sub{ font-size: 11px; color: var(--muted); margin-bottom: 18px; }
+  .field{ margin-bottom: 14px; }
+  .field label{ display:block; font-size: 10px; letter-spacing: 1px; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; }
+  .field input{ width:100%; font-size: 13px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 2px; background: #fffcf4; color: var(--ink); }
+  .field input:focus{ outline: 2px solid var(--stamp); outline-offset:0; }
+  .row2{ display:flex; gap:12px; }
+  .row2 .field{ flex:1; }
+  .row3{ display:flex; gap:10px; }
+  .row3 .field{ flex:1; }
+  .cover-upload{ display:flex; align-items:center; gap: 14px; }
+  .cover-preview{
+    width: 64px; height:64px; border-radius:2px; border: 1px dashed var(--line); background: #eadfc2;
+    background-size: contain; background-repeat: no-repeat; background-position: center;
+    display:flex; align-items:center; justify-content:center;
+    font-size: 9px; color: var(--muted); text-align:center; flex-shrink:0;
+  }
+  .upload-btn{ border: 2px solid var(--ink); border-radius: 2px; background: transparent; color: var(--ink); padding: 9px 14px; font-size: 11px; font-weight:700; letter-spacing:.5px; }
+  .upload-btn:hover{ background: var(--ink); color: var(--card-bg); }
+  input[type="file"]{ display:none; }
+  .form-actions{ display:flex; justify-content:flex-end; gap:10px; margin-top:18px; }
+  .btn-cancel{ background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 2px; padding: 10px 16px; font-size: 11px; letter-spacing:1px; }
+  .btn-save{ background: var(--ink); color: var(--card-bg); border:none; border-radius: 2px; padding: 10px 18px; font-size: 11px; letter-spacing:1px; font-weight:700; }
+  .btn-save:hover{ background:#000; }
+  .btn-save:disabled{ opacity:.5; cursor:not-allowed; }
+
+  /* Packing modal */
+  .pack-card{
+    background: var(--card-bg); color: var(--ink);
+    width: 100%; max-width: 460px; max-height: 92vh; overflow-y: auto;
+    border-radius: 3px; box-shadow: 0 30px 60px rgba(0,0,0,0.5);
+    padding: 26px 24px 22px; border: 1px solid var(--line);
+  }
+  .pack-card h2{ font-family:"Permanent Marker", cursive; font-size: 26px; margin-bottom:3px; }
+  .pack-card .sub{ font-size: 11px; color: var(--muted); margin-bottom: 16px; }
+  .pack-modes{ display:flex; gap:8px; margin-bottom: 14px; flex-wrap:wrap; }
+  .mode-btn{
+    flex:1; min-width: 100px;
+    border: 1.5px solid var(--line); border-radius: 3px; background: #fffcf4;
+    color: var(--muted); padding: 9px 8px; font-size: 11px; font-weight:700; letter-spacing:.3px;
+  }
+  .mode-btn.active{ border-color: var(--stamp); color: var(--stamp); background: #fff6f0; }
+  .pack-target{ display:flex; align-items:center; gap:10px; margin-bottom: 16px; }
+  .pack-target input{ width:90px; font-size: 14px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 2px; background: #fffcf4; color: var(--ink); }
+  .pack-target span{ font-size: 12px; color: var(--muted); }
+  .pack-results{ margin-bottom: 14px; }
+  .pack-summary{
+    font-size: 12px; color: var(--wood-dk); background: #efe4c8; border: 1px dashed var(--wood);
+    padding: 8px 12px; border-radius: 3px; margin-bottom: 10px;
+  }
+  .pack-list{ display:flex; flex-direction:column; gap: 8px; max-height: 260px; overflow-y:auto; }
+  .pack-item{ display:flex; align-items:center; gap: 10px; border: 1px solid var(--line); border-radius: 3px; padding: 6px 8px; background: #fffcf4; }
+  .pack-item .thumb{ width: 40px; height:40px; border-radius:2px; background:#e9dfc4; flex-shrink:0; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+  .pack-item .thumb img{ width:100%; height:100%; object-fit:contain; }
+  .pack-item .info{ flex:1; min-width:0; }
+  .pack-item .info .t{ font-family:"Permanent Marker", cursive; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pack-item .info .m{ font-size:10px; color: var(--muted); }
+  .pack-empty-note{ font-size: 11px; color: var(--muted); margin-bottom: 10px; }
+  .pack-actions{ display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; margin-top: 6px; }
+
+  @media (max-width: 640px){
+    header{ padding: 16px 16px 0; }
+    main{ padding: 4px 16px 60px; }
+    .sign{ font-size: 26px; }
+    .grid{ grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 18px 12px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .art, .record-card .art, .order-slip{ transition:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="top-row">
+    <div class="sign">THE <span>CRATE</span></div>
+    <div class="header-actions">
+      <button class="tag-btn stamp-btn" id="shuffleBtn" type="button">⟲ SHUFFLE</button>
+      <button class="tag-btn" id="packBtn" type="button">🎒 PACK FOR THE ROAD</button>
+      <button class="tag-btn" id="addBtn" type="button">+ ADD CD</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-loc="shelf" id="tabShelf" type="button">AT HOME <span class="count" id="countShelf"></span></button>
+    <button class="tab" data-loc="car" id="tabCar" type="button">ON THE GO <span class="count" id="countCar"></span></button>
+  </div>
+
+  <div class="filter-row">
+    <div class="search-box">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="searchInput" placeholder="search title or artist...">
+    </div>
+    <select class="sort-select" id="sortSelect">
+      <option value="title-asc">Title A–Z</option>
+      <option value="title-desc">Title Z–A</option>
+      <option value="artist-asc">Artist A–Z</option>
+      <option value="artist-desc">Artist Z–A</option>
+      <option value="year-desc">Year: newest first</option>
+      <option value="year-asc">Year: oldest first</option>
+    </select>
+  </div>
+
+  <div class="ticket" id="ticket">
+    <span id="ticketText"></span>
+    <button class="clear-btn" id="ticketClear" title="Stop playing" aria-label="Stop playing">×</button>
+  </div>
+</header>
+
+<main>
+  <div class="grid" id="grid"></div>
+</main>
+
+<!-- Detail viewer -->
+<div class="overlay hidden" id="detailOverlay">
+  <div class="detail-card" id="detailCard"></div>
+</div>
+
+<!-- Add form -->
+<div class="overlay hidden" id="addOverlay">
+  <form class="order-slip" id="cdForm">
+    <h2>File a CD</h2>
+    <div class="sub">Get it into the crate before it grows legs.</div>
+
+    <div class="field">
+      <label for="fTitle">Title</label>
+      <input type="text" id="fTitle" required maxlength="80" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="fArtist">Artist</label>
+      <input type="text" id="fArtist" required maxlength="60" autocomplete="off">
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="fYear">Year</label>
+        <input type="number" id="fYear" min="1900" max="2100" placeholder="1999">
+      </div>
+      <div class="field">
+        <label for="fGenre">Genre</label>
+        <input type="text" id="fGenre" list="genreList" placeholder="Rock" autocomplete="off">
+        <datalist id="genreList">
+          <option value="Rock"><option value="Pop"><option value="Alternative">
+          <option value="Indie"><option value="Hip-Hop"><option value="R&B">
+          <option value="Jazz"><option value="Metal"><option value="Electronic">
+          <option value="Folk"><option value="Classical"><option value="Country">
+          <option value="Punk"><option value="Soundtrack">
+        </datalist>
+      </div>
+    </div>
+    <div class="row3">
+      <div class="field">
+        <label for="fTracks">Songs</label>
+        <input type="number" id="fTracks" min="0" max="99" placeholder="12">
+      </div>
+      <div class="field">
+        <label for="fRuntime">Runtime (min)</label>
+        <input type="number" id="fRuntime" min="0" max="999" placeholder="45">
+      </div>
+    </div>
+    <div class="field">
+      <label>Cover art</label>
+      <div class="cover-upload">
+        <div class="cover-preview" id="coverPreview">no image</div>
+        <button type="button" class="upload-btn" id="uploadBtn">Upload photo</button>
+        <input type="file" id="fCover" accept="image/*">
+      </div>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn-cancel" id="cancelBtn">Cancel</button>
+      <button type="submit" class="btn-save" id="saveBtn">Add to crate</button>
+    </div>
+  </form>
+</div>
+
+<!-- Pack for the road -->
+<div class="overlay hidden" id="packOverlay">
+  <div class="pack-card" id="packCard">
+    <h2>Pack for the road</h2>
+    <div class="sub">Tell it how much room you've got — it'll dig up a mix from your shelf.</div>
+
+    <div class="pack-modes">
+      <button type="button" class="mode-btn active" data-mode="cds">By # of CDs</button>
+      <button type="button" class="mode-btn" data-mode="songs">By # of songs</button>
+      <button type="button" class="mode-btn" data-mode="minutes">By minutes</button>
+    </div>
+
+    <div class="pack-target">
+      <span id="packTargetLabel">How many CDs?</span>
+      <input type="number" id="packTargetInput" min="1" value="5">
+    </div>
+
+    <div class="pack-results" id="packResults"></div>
+
+    <div class="pack-actions">
+      <button type="button" class="btn-cancel" id="packCancelBtn">Close</button>
+      <button type="button" class="tag-btn" id="packRollBtn">🔀 Pick a mix</button>
+      <button type="button" class="btn-save" id="packConfirmBtn" style="display:none;">🚗 Pack these</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+
+  let collection = [];
+  let nowPlayingId = null;
+  let pendingCover = null;
+  let activeTab = 'shelf';
+  let searchTerm = '';
+  let sortMode = 'title-asc';
+  let packMode = 'cds';
+  let packPicked = [];
+
+  const grid = document.getElementById('grid');
+  const ticket = document.getElementById('ticket');
+  const ticketText = document.getElementById('ticketText');
+  const shuffleBtn = document.getElementById('shuffleBtn');
+  const searchInput = document.getElementById('searchInput');
+  const sortSelect = document.getElementById('sortSelect');
+  const tabShelf = document.getElementById('tabShelf');
+  const tabCar = document.getElementById('tabCar');
+  const countShelf = document.getElementById('countShelf');
+  const countCar = document.getElementById('countCar');
+
+  const detailOverlay = document.getElementById('detailOverlay');
+  const detailCard = document.getElementById('detailCard');
+
+  const addOverlay = document.getElementById('addOverlay');
+  const cdForm = document.getElementById('cdForm');
+  const coverPreview = document.getElementById('coverPreview');
+  const uploadBtn = document.getElementById('uploadBtn');
+  const fCover = document.getElementById('fCover');
+  const saveBtn = document.getElementById('saveBtn');
+
+  const packOverlay = document.getElementById('packOverlay');
+  const packTargetLabel = document.getElementById('packTargetLabel');
+  const packTargetInput = document.getElementById('packTargetInput');
+  const packResults = document.getElementById('packResults');
+  const packRollBtn = document.getElementById('packRollBtn');
+  const packConfirmBtn = document.getElementById('packConfirmBtn');
+
+  function uid(){ return 'cd_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+  function escapeHtml(str){
+    const d = document.createElement('div');
+    d.textContent = str == null ? '' : str;
+    return d.innerHTML;
+  }
+  function initial(str){ return (str || '?').trim().charAt(0).toUpperCase(); }
+
+  // ---------- Storage that can never hang the UI ----------
+  function withTimeout(promise, ms){
+    return new Promise((resolve)=>{
+      let done = false;
+      const timer = setTimeout(()=>{ if(!done){ done = true; resolve({ ok:false, timedOut:true }); } }, ms);
+      Promise.resolve(promise).then((value)=>{
+        if(!done){ done = true; clearTimeout(timer); resolve({ ok:true, value }); }
+      }).catch((error)=>{
+        if(!done){ done = true; clearTimeout(timer); resolve({ ok:false, error }); }
+      });
+    });
+  }
+
+  async function loadCollection(){
+    let getPromise;
+    try{
+      getPromise = (window.storage && window.storage.get)
+        ? window.storage.get('crate_collection_v3', false)
+        : Promise.reject(new Error('storage unavailable'));
+    }catch(e){ getPromise = Promise.reject(e); }
+    const outcome = await withTimeout(getPromise, 3500);
+    if(outcome.ok && outcome.value && outcome.value.value){
+      try{ collection = JSON.parse(outcome.value.value); }catch(e){ collection = []; }
+    } else {
+      collection = [];
+    }
+    collection.forEach(cd => { if(!cd.location) cd.location = 'shelf'; });
+    render();
+  }
+
+  async function saveCollection(){
+    let setPromise;
+    try{
+      setPromise = (window.storage && window.storage.set)
+        ? window.storage.set('crate_collection_v3', JSON.stringify(collection), false)
+        : Promise.reject(new Error('storage unavailable'));
+    }catch(e){ setPromise = Promise.reject(e); }
+    await withTimeout(setPromise, 3500);
+  }
+
+  // ---------- Image upload: full artwork, no cropping (letterboxed square) ----------
+  function fileToCoverDataUrl(file){
+    return new Promise((resolve, reject)=>{
+      if(!file){ resolve(null); return; }
+      if(!file.type || !file.type.startsWith('image/')){ reject(new Error('not an image')); return; }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('could not read file'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('could not decode image'));
+        img.onload = () => {
+          const size = 400;
+          const canvas = document.createElement('canvas');
+          canvas.width = size; canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#e9dfc4';
+          ctx.fillRect(0, 0, size, size);
+          const scale = Math.min(size / img.width, size / img.height);
+          const w = img.width * scale, h = img.height * scale;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  uploadBtn.addEventListener('click', ()=> fCover.click());
+  fCover.addEventListener('change', async ()=>{
+    const file = fCover.files && fCover.files[0];
+    if(!file) return;
+    coverPreview.textContent = '...';
+    try{
+      const dataUrl = await fileToCoverDataUrl(file);
+      pendingCover = dataUrl;
+      coverPreview.style.backgroundImage = `url(${dataUrl})`;
+      coverPreview.textContent = '';
+    }catch(e){
+      pendingCover = null;
+      coverPreview.style.backgroundImage = '';
+      coverPreview.textContent = 'failed';
+    }
+  });
+
+  // ---------- Filtering / sorting ----------
+  function getVisible(){
+    const term = searchTerm.trim().toLowerCase();
+    let items = collection.filter(cd => cd.location === activeTab);
+    if(term){
+      items = items.filter(cd =>
+        cd.title.toLowerCase().includes(term) || cd.artist.toLowerCase().includes(term)
+      );
+    }
+    items = items.slice().sort((a,b)=>{
+      switch(sortMode){
+        case 'title-desc': return b.title.localeCompare(a.title);
+        case 'artist-asc': return a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title);
+        case 'artist-desc': return b.artist.localeCompare(a.artist) || b.title.localeCompare(a.title);
+        case 'year-desc': return (parseInt(b.year)||0) - (parseInt(a.year)||0);
+        case 'year-asc': return (parseInt(a.year)||0) - (parseInt(b.year)||0);
+        default: return a.title.localeCompare(b.title);
+      }
+    });
+    return items;
+  }
+
+  function durationTag(cd){
+    const bits = [];
+    if(cd.tracks) bits.push(cd.tracks + ' trk');
+    if(cd.runtimeMin) bits.push(cd.runtimeMin + ' min');
+    return bits.join(' · ');
+  }
+
+  // ---------- Rendering ----------
+  function render(){
+    countShelf.textContent = '(' + collection.filter(c=>c.location==='shelf').length + ')';
+    countCar.textContent = '(' + collection.filter(c=>c.location==='car').length + ')';
+    tabShelf.classList.toggle('active', activeTab === 'shelf');
+    tabCar.classList.toggle('active', activeTab === 'car');
+
+    const items = getVisible();
+    grid.innerHTML = '';
+
+    if(collection.filter(c=>c.location===activeTab).length === 0){
+      const msg = activeTab === 'shelf'
+        ? { h:'This crate\u2019s empty', p:'Start digging — add your first CD.' }
+        : { h:'Nothing packed yet', p:'Move a CD here before your next trip or party.' };
+      grid.innerHTML = `
+        <div class="empty-state">
+          <h2>${msg.h}</h2>
+          <p>${msg.p}</p>
+          ${activeTab === 'shelf' ? '<button class="tag-btn" id="emptyAddBtn" type="button">+ ADD YOUR FIRST CD</button>' : ''}
+        </div>`;
+      const eb = document.getElementById('emptyAddBtn');
+      if(eb) eb.addEventListener('click', openAddModal);
+      return;
+    }
+
+    if(items.length === 0){
+      grid.innerHTML = `<div class="empty-state"><h2>No matches</h2><p>Nothing here matches that search.</p></div>`;
+      return;
+    }
+
+    items.forEach(cd=>{
+      const el = document.createElement('div');
+      el.className = 'record-card' + (cd.id === nowPlayingId ? ' is-playing' : '');
+      el.dataset.id = cd.id;
+
+      const artInner = cd.cover
+        ? `<img src="${cd.cover}" alt="${escapeHtml(cd.title)} cover">`
+        : `<div class="blank-fallback"><div class="stamp-initial">${escapeHtml(initial(cd.artist))}</div></div>`;
+
+      const moveLabel = activeTab === 'shelf' ? '\u{1F697}' : '\u{1F3E0}';
+      const moveTitle = activeTab === 'shelf' ? 'Take with you' : 'Back on the shelf';
+      const durTag = durationTag(cd);
+
+      el.innerHTML = `
+        <div class="art" tabindex="0" role="button" aria-label="View ${escapeHtml(cd.title)} by ${escapeHtml(cd.artist)}">
+          ${cd.id === nowPlayingId ? '<span class="now-badge">♪ PLAYING</span>' : ''}
+          ${artInner}
+          <div class="card-overlay">
+            <button type="button" class="icon-btn play-btn" title="${cd.id === nowPlayingId ? 'Stop playing' : 'Set as now playing'}" aria-label="Toggle now playing">${cd.id === nowPlayingId ? '■' : '▶'}</button>
+            <button type="button" class="icon-btn move-btn" title="${moveTitle}" aria-label="${moveTitle}">${moveLabel}</button>
+          </div>
+          <button type="button" class="icon-btn del-btn" title="Remove from crate" aria-label="Remove from crate">×</button>
+        </div>
+        <div class="caption">
+          <div class="title">${escapeHtml(cd.title)}</div>
+          <div class="meta">${escapeHtml(cd.artist)}${cd.year ? ' · ' + escapeHtml(cd.year) : ''}${durTag ? ' · ' + durTag : ''}</div>
+        </div>
+      `;
+
+      el.querySelector('.art').addEventListener('click', (e)=>{
+        if(e.target.closest('.icon-btn')) return;
+        openDetail(cd);
+      });
+      el.querySelector('.play-btn').addEventListener('click', (e)=>{
+        e.stopPropagation();
+        toggleNowPlaying(cd);
+      });
+      el.querySelector('.move-btn').addEventListener('click', (e)=>{
+        e.stopPropagation();
+        moveCd(cd.id, activeTab === 'shelf' ? 'car' : 'shelf');
+      });
+      el.querySelector('.del-btn').addEventListener('click', (e)=>{
+        e.stopPropagation();
+        removeCd(cd.id);
+      });
+
+      grid.appendChild(el);
+    });
+  }
+
+  function toggleNowPlaying(cd){
+    if(nowPlayingId === cd.id){ clearNowPlaying(); }
+    else { setNowPlaying(cd, false); }
+  }
+
+  function setNowPlaying(cd, fromShuffle){
+    nowPlayingId = cd.id;
+    ticket.classList.add('show');
+    ticketText.innerHTML = (fromShuffle ? 'TONIGHT\u2019S PICK: ' : 'PLAYING: ') +
+      '<b>' + escapeHtml(cd.title) + '</b> — ' + escapeHtml(cd.artist) +
+      (cd.year ? ' (' + escapeHtml(cd.year) + ')' : '');
+    render();
+  }
+
+  function clearNowPlaying(){
+    nowPlayingId = null;
+    ticket.classList.remove('show');
+    ticketText.textContent = '';
+    render();
+  }
+  document.getElementById('ticketClear').addEventListener('click', clearNowPlaying);
+
+  function moveCd(id, toLocation){
+    const cd = collection.find(c => c.id === id);
+    if(!cd) return;
+    cd.location = toLocation;
+    saveCollection();
+    render();
+  }
+
+  function removeCd(id){
+    collection = collection.filter(c => c.id !== id);
+    if(nowPlayingId === id) clearNowPlaying();
+    saveCollection();
+    render();
+  }
+
+  // ---------- Detail viewer ----------
+  function openDetail(cd){
+    const artInner = cd.cover
+      ? `<img src="${cd.cover}" alt="${escapeHtml(cd.title)} cover">`
+      : `<div class="stamp-initial">${escapeHtml(initial(cd.artist))}</div>`;
+    const isPlaying = cd.id === nowPlayingId;
+    const moveLabel = cd.location === 'shelf' ? '\u{1F697} Take it with you' : '\u{1F3E0} Back on the shelf';
+    const durTag = durationTag(cd);
+
+    detailCard.innerHTML = `
+      <button class="detail-close" id="detailCloseBtn" aria-label="Close">×</button>
+      <div class="detail-art">${artInner}</div>
+      <div class="detail-info">
+        <h2>${escapeHtml(cd.title)}</h2>
+        <div class="artist">${escapeHtml(cd.artist)}</div>
+        <div class="tags">
+          ${cd.year ? `<span class="tag year-tag">${escapeHtml(cd.year)}</span>` : ''}
+          ${cd.genre ? `<span class="tag">${escapeHtml(cd.genre)}</span>` : ''}
+          ${durTag ? `<span class="tag time-tag">${escapeHtml(durTag)}</span>` : ''}
+        </div>
+        <div class="detail-actions">
+          <button class="tag-btn stamp-btn" id="detailPlayBtn" type="button">${isPlaying ? '■ Stop playing' : '▶ Play tonight'}</button>
+          <button class="tag-btn" id="detailMoveBtn" type="button">${moveLabel}</button>
+          <button class="tag-btn" id="detailDeleteBtn" type="button">Remove from crate</button>
+        </div>
+      </div>
+    `;
+    detailOverlay.classList.remove('hidden');
+
+    document.getElementById('detailCloseBtn').addEventListener('click', closeDetail);
+    document.getElementById('detailPlayBtn').addEventListener('click', ()=>{
+      toggleNowPlaying(cd);
+      closeDetail();
+    });
+    document.getElementById('detailMoveBtn').addEventListener('click', ()=>{
+      moveCd(cd.id, cd.location === 'shelf' ? 'car' : 'shelf');
+      closeDetail();
+    });
+    document.getElementById('detailDeleteBtn').addEventListener('click', ()=>{
+      removeCd(cd.id);
+      closeDetail();
+    });
+  }
+  function closeDetail(){ detailOverlay.classList.add('hidden'); }
+  detailOverlay.addEventListener('click', (e)=>{ if(e.target === detailOverlay) closeDetail(); });
+
+  // ---------- Tabs / search / sort ----------
+  tabShelf.addEventListener('click', ()=>{ activeTab = 'shelf'; render(); });
+  tabCar.addEventListener('click', ()=>{ activeTab = 'car'; render(); });
+  searchInput.addEventListener('input', (e)=>{ searchTerm = e.target.value; render(); });
+  sortSelect.addEventListener('change', (e)=>{ sortMode = e.target.value; render(); });
+
+  // ---------- Add modal ----------
+  function openAddModal(){
+    addOverlay.classList.remove('hidden');
+    pendingCover = null;
+    coverPreview.style.backgroundImage = '';
+    coverPreview.textContent = 'no image';
+    cdForm.reset();
+    document.getElementById('fTitle').focus();
+  }
+  function closeAddModal(){ addOverlay.classList.add('hidden'); }
+
+  document.getElementById('addBtn').addEventListener('click', openAddModal);
+  document.getElementById('cancelBtn').addEventListener('click', closeAddModal);
+  addOverlay.addEventListener('click', (e)=>{ if(e.target === addOverlay) closeAddModal(); });
+  document.addEventListener('keydown', (e)=>{
+    if(e.key !== 'Escape') return;
+    if(!addOverlay.classList.contains('hidden')) closeAddModal();
+    if(!detailOverlay.classList.contains('hidden')) closeDetail();
+    if(!packOverlay.classList.contains('hidden')) closePackModal();
+  });
+
+  cdForm.addEventListener('submit', (e)=>{
+    e.preventDefault();
+    const title = document.getElementById('fTitle').value.trim();
+    const artist = document.getElementById('fArtist').value.trim();
+    if(!title || !artist) return;
+
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Filing...';
+
+    const cd = {
+      id: uid(),
+      title,
+      artist,
+      year: document.getElementById('fYear').value.trim(),
+      genre: document.getElementById('fGenre').value.trim(),
+      tracks: document.getElementById('fTracks').value.trim(),
+      runtimeMin: document.getElementById('fRuntime').value.trim(),
+      cover: pendingCover,
+      location: activeTab,
+    };
+    collection.push(cd);
+    saveCollection();
+    closeAddModal();
+    render();
+
+    saveBtn.disabled = false;
+    saveBtn.textContent = 'Add to crate';
+  });
+
+  // ---------- Shuffle (within current tab / current search+sort view) ----------
+  let shuffling = false;
+  shuffleBtn.addEventListener('click', ()=>{
+    if(shuffling) return;
+    const items = getVisible();
+    if(items.length === 0){
+      ticket.classList.add('show');
+      ticketText.textContent = activeTab === 'shelf'
+        ? 'Nothing in the crate yet — add a CD first.'
+        : 'Nothing packed for the road yet.';
+      return;
+    }
+    shuffling = true;
+    shuffleBtn.disabled = true;
+
+    const cards = Array.from(grid.querySelectorAll('.record-card'));
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const finalCd = items[Math.floor(Math.random() * items.length)];
+
+    if(reduceMotion || cards.length === 0){
+      setNowPlaying(finalCd, true);
+      shuffling = false;
+      shuffleBtn.disabled = false;
+      return;
+    }
+
+    let step = 0;
+    const totalSteps = 16 + Math.floor(Math.random()*6);
+    let delay = 55;
+
+    function tick(){
+      cards.forEach(c => c.classList.remove('scanning'));
+      const c = cards[step % cards.length];
+      c.classList.add('scanning');
+      c.scrollIntoView({ behavior:'smooth', block:'center' });
+      ticket.classList.add('show');
+      ticketText.textContent = 'DIGGING…';
+
+      step++;
+      delay *= 1.12;
+
+      if(step < totalSteps){
+        setTimeout(tick, delay);
+      }else{
+        cards.forEach(c => c.classList.remove('scanning'));
+        setNowPlaying(finalCd, true);
+        shuffling = false;
+        shuffleBtn.disabled = false;
+      }
+    }
+    tick();
+  });
+
+  // ---------- Pack for the road ----------
+  function openPackModal(){
+    packOverlay.classList.remove('hidden');
+    packPicked = [];
+    packResults.innerHTML = '';
+    packConfirmBtn.style.display = 'none';
+    updatePackModeUI();
+  }
+  function closePackModal(){ packOverlay.classList.add('hidden'); }
+  document.getElementById('packBtn').addEventListener('click', openPackModal);
+  document.getElementById('packCancelBtn').addEventListener('click', closePackModal);
+  packOverlay.addEventListener('click', (e)=>{ if(e.target === packOverlay) closePackModal(); });
+
+  document.querySelectorAll('.mode-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      packMode = btn.dataset.mode;
+      document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active', b === btn));
+      updatePackModeUI();
+    });
+  });
+
+  function updatePackModeUI(){
+    if(packMode === 'cds'){
+      packTargetLabel.textContent = 'How many CDs?';
+      packTargetInput.value = packTargetInput.value || 5;
+    } else if(packMode === 'songs'){
+      packTargetLabel.textContent = 'At least how many songs?';
+      packTargetInput.value = packTargetInput.value || 60;
+    } else {
+      packTargetLabel.textContent = 'At least how many minutes?';
+      packTargetInput.value = packTargetInput.value || 120;
+    }
+    packResults.innerHTML = '';
+    packConfirmBtn.style.display = 'none';
+    packPicked = [];
+  }
+
+  function pickForTrip(mode, target){
+    const pool = collection.filter(c => c.location === 'shelf');
+    let candidates = pool;
+    if(mode === 'songs') candidates = pool.filter(c => Number(c.tracks) > 0);
+    if(mode === 'minutes') candidates = pool.filter(c => Number(c.runtimeMin) > 0);
+
+    const shuffled = candidates.slice().sort(()=>Math.random()-0.5);
+    const picked = [];
+    let songSum = 0, minSum = 0;
+
+    for(const cd of shuffled){
+      if(mode === 'cds'){
+        if(picked.length >= target) break;
+      } else if(mode === 'songs'){
+        if(songSum >= target) break;
+      } else {
+        if(minSum >= target) break;
+      }
+      picked.push(cd);
+      songSum += Number(cd.tracks) || 0;
+      minSum += Number(cd.runtimeMin) || 0;
+    }
+    return { picked, songSum, minSum, skipped: pool.length - candidates.length };
+  }
+
+  packRollBtn.addEventListener('click', ()=>{
+    const target = Math.max(1, parseInt(packTargetInput.value) || 1);
+    const shelfCount = collection.filter(c=>c.location==='shelf').length;
+    if(shelfCount === 0){
+      packResults.innerHTML = `<div class="pack-empty-note">Nothing on the shelf to pack yet.</div>`;
+      packConfirmBtn.style.display = 'none';
+      return;
+    }
+
+    const { picked, songSum, minSum, skipped } = pickForTrip(packMode, target);
+    packPicked = picked;
+
+    if(picked.length === 0){
+      packResults.innerHTML = `<div class="pack-empty-note">
+        No albums on the shelf have ${packMode === 'songs' ? 'a song count' : 'a runtime'} logged yet —
+        add that info when filing a CD so this can pick for you.
+      </div>`;
+      packConfirmBtn.style.display = 'none';
+      return;
+    }
+
+    const summaryBits = [picked.length + (picked.length === 1 ? ' CD' : ' CDs')];
+    if(songSum) summaryBits.push(songSum + ' songs');
+    if(minSum) summaryBits.push(Math.round(minSum) + ' min');
+    let summary = summaryBits.join(' · ');
+    if(skipped > 0) summary += ` (${skipped} skipped — missing song/time info)`;
+
+    const listHtml = picked.map(cd => {
+      const art = cd.cover
+        ? `<img src="${cd.cover}" alt="">`
+        : `<span style="font-family:'Permanent Marker',cursive;color:var(--stamp);font-size:16px;">${escapeHtml(initial(cd.artist))}</span>`;
+      return `
+        <div class="pack-item">
+          <div class="thumb">${art}</div>
+          <div class="info">
+            <div class="t">${escapeHtml(cd.title)}</div>
+            <div class="m">${escapeHtml(cd.artist)}${durationTag(cd) ? ' · ' + durationTag(cd) : ''}</div>
+          </div>
+        </div>`;
+    }).join('');
+
+    packResults.innerHTML = `
+      <div class="pack-summary">${summary}</div>
+      <div class="pack-list">${listHtml}</div>
+    `;
+    packConfirmBtn.style.display = 'inline-block';
+  });
+
+  packConfirmBtn.addEventListener('click', ()=>{
+    packPicked.forEach(cd => { cd.location = 'car'; });
+    saveCollection();
+    closePackModal();
+    activeTab = 'car';
+    render();
+    ticket.classList.add('show');
+    ticketText.textContent = `Packed ${packPicked.length} CD${packPicked.length === 1 ? '' : 's'} for the road.`;
+  });
+
+  render();
+  loadCollection();
+})();
+</script>
+</body>
+</html>
