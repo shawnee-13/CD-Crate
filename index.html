@@ -825,7 +825,7 @@ Fleetwood Mac - Rumours, 1977"></textarea>
     <div class="actions">
       <button class="btn mustard" data-act="dlapp" id="dlApp" hidden="">⬇ App file for GitHub</button>
       <button class="btn" data-act="dljson" id="dlJson" hidden="">⬇ Backup file</button>
-      <button class="btn" data-act="bkfile">Merge a backup file</button><input type="file" id="bkFile" accept=".json,application/json" hidden="">
+      <button class="btn" data-act="bkfile">Merge a backup file</button><input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain" hidden="">
       <button class="btn" data-act="bkcopy">Copy backup</button>
       <button class="btn danger" data-act="bkreplace">Replace everything with pasted backup</button>
       <button class="btn orange" data-act="bkmerge">Merge pasted backup</button>
@@ -1044,10 +1044,15 @@ function anyModal(){return !!document.querySelector('.modal.show,#gacha.show,#lb
 function seedLinks(){if(state.linkSeed)return;[['r025','r026'],['r029','r030'],['r031','r032','r033'],['r034','r035'],['r039','r040'],['r043','r044','r045','r046'],['r047','r048'],['r050','r051','r052','r053'],['r055','r056','r057','r058','r059','r060','r061']].forEach(function(g,i){var m=g.map(byId).filter(Boolean);if(m.length<2||m.some(function(a){return a.link}))return;m.forEach(function(a){a.link='g-start'+i})});state.linkSeed=1}
 function pickCyc(a,b){if(!a)return b||null;if(!b)return a;if(a.start!==b.start)return a.start>b.start?a:b;var ids={},k;for(k in a.ids)ids[k]=1;for(k in b.ids)ids[k]=1;return {start:a.start,ids:ids}}
 function backupObj(){return {stacks:2,albums:state.albums,today:state.today||null,gone:state.gone||{},log:state.log||[],cyc:state.cyc||null,pulls:state.pulls||0,linkSeed:state.linkSeed||0,savedAt:state.savedAt||Date.now()}}
+/* a short backup leaves the pictures out; they stay with the CDs already on this shelf */
+function lightBackup(){var o=backupObj();o.light=1;o.albums=o.albums.map(function(a){var c={},k;for(k in a)if(k!=='cover'&&k!=='disc'&&k!=='photos'&&k!=='fill')c[k]=a[k];return c});return o}
+function keepImgs(list){var old={};state.albums.forEach(function(a){old[a.id]=a});list.forEach(function(a){var o=old[a.id];if(o)['cover','pal','fill','disc','photos'].forEach(function(k){if(a[k]==null&&o[k]!=null)a[k]=o[k]})});return list}
+var bkBig=null;
+function bkText(){return bkBig||$('#bkTxt').value}
 function mergeBackup(d){
   var arr=Array.isArray(d)?d:d&&d.albums;if(!arr||!arr.length)throw 0;
   arr=arr.filter(function(a){return a&&a.title&&a.artist});arr.forEach(function(a,i){if(!a.id)a.id=uid()+i});
-  var m=mergeStates(state,{albums:arr,today:d.today||null,gone:d.gone||{},log:d.log||[],cyc:d.cyc||null,pulls:d.pulls||0,linkSeed:d.linkSeed||0,savedAt:d.savedAt||0}),n=m._n;delete m._n;
+  var m=mergeStates(state,{albums:arr,today:d.today||null,gone:d.gone||{},log:d.log||[],cyc:d.cyc||null,pulls:d.pulls||0,linkSeed:d.linkSeed||0,savedAt:d.savedAt||0}),n=m._n;delete m._n;keepImgs(m.albums);
   var keepSaved=state.savedAt;state=m;norm();state.savedAt=keepSaved;baseSigs();closeModals();commit();
   var bits=[];if(n.added)bits.push(n.added+' added');if(n.updated)bits.push(n.updated+' updated');if(n.removed)bits.push(n.removed+' removed');
   toast(bits.length?'Merged: '+bits.join(', '):'Already up to date — nothing new in that backup');
@@ -1633,6 +1638,8 @@ function cfSearch(){
     cfSearch.r=r;
   }).catch(function(){$('#cfMsg').textContent=CF_ERR});
 }
+$('#bkTxt').addEventListener('paste',function(e){var t=e.clipboardData&&e.clipboardData.getData('text');if(t&&t.length>150000){e.preventDefault();bkBig=t;this.value='';this.placeholder='✓ Backup pasted ('+mb(t.length)+' MB). Now press Merge pasted backup.';$('#bkInfo').textContent='Big backup pasted — it isn\'t shown here, so the page stays fast.'}});
+$('#bkTxt').addEventListener('input',function(){if(this.value)bkBig=null});
 $('#bkFile').addEventListener('change',function(){var f=this.files&&this.files[0];this.value='';if(!f)return;$('#bkInfo').textContent='Reading '+f.name+'…';f.text().then(function(t){mergeBackup(JSON.parse(t))}).catch(function(){$('#bkInfo').textContent='That file doesn\'t look like a Stacks backup.'})});
 $('#cfBtn').addEventListener('click',function(){var b=$('#cf');b.hidden=!b.hidden;if(!b.hidden){$('#cfQ').value=($('#fiArtist').value+' '+cleanTitle($('#fiTitle').value)).trim();cfSearch()}});
 $('#cfGo').addEventListener('click',cfSearch);
@@ -1696,7 +1703,7 @@ document.addEventListener('click',function(e){
       case 'gagain':gachaClose();setTimeout(shuffle,60);break;
       case 'gdetail':gachaClose();openDetail(id);break;
       case 'bulk':$('#bulkTxt').value='';$('#bulkInfo').textContent='';openModal('#mBulk');setTimeout(function(){$('#bulkTxt').focus()},30);break;
-      case 'backup':$('#bkTxt').value='';var rb=document.querySelector('[data-act=bkreplace]');rb.classList.remove('armed');rb.textContent='Replace everything with pasted backup';$('#bkInfo').textContent=state.albums.length+' discs in this backup'+(state.albums.some(function(a){return a.cover})?' (including cover photos)':'')+'.'+(api?' This page is about '+mb(JSON.stringify(state).length+190000)+' MB of 15 MB.':'');openModal('#mBackup');break;
+      case 'backup':$('#bkTxt').value='';bkBig=null;$('#bkTxt').placeholder='Paste a backup here to restore it';var rb=document.querySelector('[data-act=bkreplace]');rb.classList.remove('armed');rb.textContent='Replace everything with pasted backup';$('#bkInfo').textContent=state.albums.length+' discs in this backup'+(state.albums.some(function(a){return a.cover})?' (including cover photos)':'')+'.'+(api?' This page is about '+mb(JSON.stringify(state).length+190000)+' MB of 15 MB.':'');openModal('#mBackup');break;
       case 'dlapp':dlSave('index.html',appFileNow(),'Saved index.html — upload it to your GitHub repository, next to app-icon.png');break;
       case 'dljson':dlSave('the-stacks-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(backupObj()),'Backup file saved');break;
       case 'close':closeModals();break;
@@ -1714,11 +1721,12 @@ document.addEventListener('click',function(e){
       case 'rmdemo':state.albums=state.albums.filter(function(a){return !a.demo});if(state.today&&!byId(state.today.id))state.today=null;commit();toast('Demo CDs removed');break;
       case 'bulkgo':var r=parseBulk($('#bulkTxt').value);if(!r.items.length){$('#bulkInfo').textContent='Nothing to add — check the format.';return}
         r.items.forEach(function(o,i){o.id=uid()+i;o.added=Date.now()+i;o.plays=0;o.lastPlayed=null;state.albums.push(o)});closeModals();commit();toast('Added '+r.items.length+' discs');break;
-      case 'bkcopy':var ta=$('#bkTxt');ta.value=JSON.stringify(backupObj());ta.select();var done=function(){$('#bkInfo').textContent='Copied ✓ — paste it somewhere safe.'};
-        if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value).then(done,function(){try{document.execCommand('copy');done()}catch(x){$('#bkInfo').textContent='Select the text and copy it manually.'}});else{try{document.execCommand('copy');done()}catch(x){}}break;
+      case 'bkcopy':var ta=$('#bkTxt'),ctx=JSON.stringify(lightBackup());var done=function(){$('#bkInfo').textContent='Copied ✓ ('+Math.round(ctx.length/1024)+' KB) — your CDs, plays and spin log, without the pictures. Paste it somewhere safe. For everything including pictures, use ⬇ Backup file.'};
+        var cpy=function(){bkBig=null;ta.value=ctx;ta.select();document.execCommand('copy');done()};
+        if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ctx).then(done,function(){try{cpy()}catch(x){$('#bkInfo').textContent='Select the text and copy it manually.'}});else{try{cpy()}catch(x){}}break;
       case 'bkreplace':if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='Tap again — this replaces your whole shelf';return}
-        try{var dr=JSON.parse($('#bkTxt').value),ar2=Array.isArray(dr)?dr:dr.albums;if(!ar2||!ar2.length)throw 0;state.albums=ar2.filter(function(a){return a&&a.title&&a.artist});state.today=dr.today||null;state.log=Array.isArray(dr.log)?dr.log:[];state.cyc=dr.cyc||null;closeModals();commit();toast('Shelf replaced — '+state.albums.length+' titles')}catch(x){$('#bkInfo').textContent='That doesn\'t look like a Stacks backup.'}break;
-      case 'bkmerge':try{mergeBackup(JSON.parse($('#bkTxt').value))}catch(x){$('#bkInfo').textContent='That doesn\'t look like a Stacks backup.'}break;
+        try{var dr=JSON.parse(bkText()),ar2=Array.isArray(dr)?dr:dr.albums;if(!ar2||!ar2.length)throw 0;state.albums=keepImgs(ar2.filter(function(a){return a&&a.title&&a.artist}));state.today=dr.today||null;state.log=Array.isArray(dr.log)?dr.log:[];state.cyc=dr.cyc||null;closeModals();commit();toast('Shelf replaced — '+state.albums.length+' titles')}catch(x){$('#bkInfo').textContent='That doesn\'t look like a Stacks backup.'}break;
+      case 'bkmerge':try{mergeBackup(JSON.parse(bkText()))}catch(x){$('#bkInfo').textContent='That doesn\'t look like a Stacks backup.'}break;
       case 'bkfile':$('#bkFile').click();break;
       case 'pack':if(readOnly){toast('This copy is view-only');return}openModal('#mPack');pkRoll();break;
       case 'pkroll':pkRoll();break;
