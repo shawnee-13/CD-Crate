@@ -4,6 +4,12 @@
 <meta charset="utf-8" data-own="">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" data-own="">
 <title data-own="">The Stacks — CD Shelf</title>
+<meta name="apple-mobile-web-app-capable" content="yes" data-own="">
+<meta name="mobile-web-app-capable" content="yes" data-own="">
+<meta name="apple-mobile-web-app-title" content="The Stacks" data-own="">
+<meta name="theme-color" content="#efe4cb" data-own="">
+<link rel="apple-touch-icon" sizes="180x180" href="app-icon.png" data-own="">
+<link rel="icon" type="image/png" href="app-icon.png" data-own="">
 <link rel="preconnect" href="https://fonts.googleapis.com" data-own="">
 <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&amp;family=Oswald:wght@300;400;600&amp;family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&amp;display=swap" rel="stylesheet" data-own="">
 <style data-own="">
@@ -1050,7 +1056,7 @@ function mergeBackup(d){
 var dlNS=null;if(!(window.claude&&window.claude.use))['#dlApp','#dlJson'].forEach(function(s){var b=document.querySelector(s);if(b)b.hidden=false});try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(function(d){dlNS=d;['#dlApp','#dlJson'].forEach(function(s){var b=document.querySelector(s);if(b)b.hidden=!d})}).catch(function(){})}catch(e){}
 function drawIcon(){var c=document.createElement('canvas');c.width=c.height=180;var x=c.getContext('2d');x.fillStyle='#2b160b';x.fillRect(0,0,180,180);['#f2c14e','#e8862a','#c9471d','#7a2a12'].forEach(function(k,i){x.fillStyle=k;x.fillRect(0,126+i*13,180,13)});x.fillStyle='#dfe2e4';x.beginPath();x.arc(90,78,58,0,7);x.fill();x.fillStyle='#e8862a';x.beginPath();x.arc(90,78,22,0,7);x.fill();x.fillStyle='#2b160b';x.beginPath();x.arc(90,78,7,0,7);x.fill();return c.toDataURL('image/png')}
 function iconData(){return fetch('app-icon.png').then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){return new Promise(function(res){var f=new FileReader();f.onload=function(){res(f.result)};f.onerror=function(){res(drawIcon())};f.readAsDataURL(b)})}).catch(function(){return drawIcon()})}
-function appFileNow(){var m='<meta name="theme-color" content="#efe4cb">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="The Stacks">\n<link rel="apple-touch-icon" sizes="180x180" href="app-icon.png">\n<link rel="icon" type="image/png" href="app-icon.png">\n';var h=buildDoc(),i=h.indexOf('<title');return i>0?h.slice(0,i)+m+h.slice(i):h}
+function appFileNow(){var m='<meta name="theme-color" content="#efe4cb">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="The Stacks">\n<link rel="apple-touch-icon" sizes="180x180" href="app-icon.png">\n<link rel="icon" type="image/png" href="app-icon.png">\n';var h=buildDoc(),i=h.indexOf('apple-touch-icon')>-1?-1:h.indexOf('<title');return i>0?h.slice(0,i)+m+h.slice(i):h}
 function appFile(){return iconData().then(function(ic){var m='<meta name="theme-color" content="#efe4cb">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="The Stacks">\n<link rel="apple-touch-icon" href="'+ic+'">\n<link rel="icon" type="image/png" href="'+ic+'">\n';var h=buildDoc(),i=h.indexOf('<title');return i>0?h.slice(0,i)+m+h.slice(i):h})}
 function dlLocal(name,data,ok){
   var type=/\.html$/.test(name)?'text/html':/\.csv$/.test(name)?'text/csv':'application/json',blob=new Blob([data],{type:type}),f=null;
