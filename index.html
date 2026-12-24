@@ -502,16 +502,17 @@ textarea.inp{min-height:180px;resize:vertical;font-size:12px;line-height:1.5}
 /* car: now playing / played */
 .ccd .cst{position:absolute;left:4px;bottom:4px;font-family:var(--cond);font-size:10px;font-weight:600;letter-spacing:1px;padding:2px 5px;border-radius:2px;z-index:1}
 .ccd .cv{position:relative}
-.ccd .cst.now{background:#2f6b3a;color:#f2ffe8}
+.ccd .cst.now{background:#e7c67a;color:#1a120c}
 .ccd .cst.pl{background:#1a120c;color:#e3d3b2}
-.ccd.now .cv{box-shadow:0 0 0 2px #7fd08a,0 0 16px rgba(127,208,138,.55)}
+.ccd.now .cv{box-shadow:0 0 0 2px #e7c67a,0 0 14px rgba(231,198,122,.45)}
 .ccd.played .cv img,.ccd.played .cv svg{filter:grayscale(.9) brightness(.55)}
 .ccd.played .nm{opacity:.55}
 .cbt{display:flex;gap:4px;margin-top:6px}
-.cbt button{flex:1;white-space:nowrap;min-height:30px;border:1.5px solid #cdbf9f;background:transparent;color:#efe2c4;font-family:var(--type);font-weight:700;font-size:11px;border-radius:3px;cursor:pointer;padding:3px 2px}
-.cbt button.go{background:#2f6b3a;border-color:#2f6b3a;color:#f2ffe8}
-.cbt button[aria-label]{flex:0 0 34px}
-.cbt button.ok{background:var(--cream);color:var(--ink);border-color:var(--cream)}
+.cbt button{flex:1;white-space:nowrap;min-height:28px;border:1px solid rgba(205,191,159,.45);background:rgba(239,226,196,.05);color:#e3d3b2;font-family:var(--type);font-weight:700;font-size:10.5px;letter-spacing:.5px;border-radius:2px;cursor:pointer;padding:3px 2px}
+.cbt button[aria-label]{flex:0 0 28px}
+.cbt button.go{color:#e7c67a;border-color:rgba(231,198,122,.6)}
+.cbt button.ok{background:#e7c67a;color:#1a120c;border-color:#e7c67a}
+.ccd .nm{min-height:26px}
 /* spin log + collection */
 .lg-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
 .lg-stats>div{border:1.5px solid var(--ink);border-radius:3px;padding:8px 10px;background:rgba(255,255,255,.35)}
@@ -1046,11 +1047,19 @@ function mergeBackup(d){
   toast(bits.length?'Merged: '+bits.join(', '):'Already up to date — nothing new in that backup');
 }
 /* downloads: the GitHub app file and a backup file */
-var dlNS=null;try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(function(d){dlNS=d;['#dlApp','#dlJson'].forEach(function(s){var b=document.querySelector(s);if(b)b.hidden=!d})}).catch(function(){})}catch(e){}
+var dlNS=null;if(!(window.claude&&window.claude.use))['#dlApp','#dlJson'].forEach(function(s){var b=document.querySelector(s);if(b)b.hidden=false});try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(function(d){dlNS=d;['#dlApp','#dlJson'].forEach(function(s){var b=document.querySelector(s);if(b)b.hidden=!d})}).catch(function(){})}catch(e){}
 function drawIcon(){var c=document.createElement('canvas');c.width=c.height=180;var x=c.getContext('2d');x.fillStyle='#2b160b';x.fillRect(0,0,180,180);['#f2c14e','#e8862a','#c9471d','#7a2a12'].forEach(function(k,i){x.fillStyle=k;x.fillRect(0,126+i*13,180,13)});x.fillStyle='#dfe2e4';x.beginPath();x.arc(90,78,58,0,7);x.fill();x.fillStyle='#e8862a';x.beginPath();x.arc(90,78,22,0,7);x.fill();x.fillStyle='#2b160b';x.beginPath();x.arc(90,78,7,0,7);x.fill();return c.toDataURL('image/png')}
 function iconData(){return fetch('app-icon.png').then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){return new Promise(function(res){var f=new FileReader();f.onload=function(){res(f.result)};f.onerror=function(){res(drawIcon())};f.readAsDataURL(b)})}).catch(function(){return drawIcon()})}
+function appFileNow(){var m='<meta name="theme-color" content="#efe4cb">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="The Stacks">\n<link rel="apple-touch-icon" sizes="180x180" href="app-icon.png">\n<link rel="icon" type="image/png" href="app-icon.png">\n';var h=buildDoc(),i=h.indexOf('<title');return i>0?h.slice(0,i)+m+h.slice(i):h}
 function appFile(){return iconData().then(function(ic){var m='<meta name="theme-color" content="#efe4cb">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="The Stacks">\n<link rel="apple-touch-icon" href="'+ic+'">\n<link rel="icon" type="image/png" href="'+ic+'">\n';var h=buildDoc(),i=h.indexOf('<title');return i>0?h.slice(0,i)+m+h.slice(i):h})}
-function dlSave(name,data,ok){if(!dlNS){toast('Downloads are not available here');return}dlNS.save({filename:name,data:new Blob([data])}).then(function(r){if(r&&r.status==='saved')toast(ok)}).catch(function(e){var c=e&&e.code;if(c==='declined')return;if(c==='host_unavailable')toast('This app can\'t save files — open the shelf in a browser or on your computer');else if(c==='rate_limited')toast('One moment — try again in a few seconds');else toast('Could not save the file ('+(c||'error')+')')})}
+function dlLocal(name,data,ok){
+  var type=/\.html$/.test(name)?'text/html':/\.csv$/.test(name)?'text/csv':'application/json',blob=new Blob([data],{type:type}),f=null;
+  function anchor(){var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove()},8000);toast(ok)}
+  try{f=new File([blob],name,{type:type})}catch(x){}
+  if(f&&navigator.canShare&&/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).then(function(){toast(ok)}).catch(function(x){if(x&&x.name==='AbortError')return;anchor()});return}
+  anchor();
+}
+function dlSave(name,data,ok){if(!dlNS){if(!(window.claude&&window.claude.use)){dlLocal(name,data,ok);return}toast('Downloads are not available here');return}dlNS.save({filename:name,data:new Blob([data])}).then(function(r){if(r&&r.status==='saved')toast(ok)}).catch(function(e){var c=e&&e.code;if(c==='declined')return;if(c==='host_unavailable')toast('This app can\'t save files — open the shelf in a browser or on your computer');else if(c==='rate_limited')toast('One moment — try again in a few seconds');else toast('Could not save the file ('+(c||'error')+')')})}
 function buildDoc(){
   var json=JSON.stringify(state).replace(/</g,'\\u003c');
   return '<!DOCTYPE html>\n<html lang="en">\n<head>\n'+SNAP.head+'\n</head>\n<body>\n'+SNAP.body+'\n<script type="application/json" id="state">'+json+'<\/script>\n'+SNAP.app+'\n</body>\n</html>';
@@ -1682,7 +1691,7 @@ document.addEventListener('click',function(e){
       case 'gdetail':gachaClose();openDetail(id);break;
       case 'bulk':$('#bulkTxt').value='';$('#bulkInfo').textContent='';openModal('#mBulk');setTimeout(function(){$('#bulkTxt').focus()},30);break;
       case 'backup':$('#bkTxt').value='';var rb=document.querySelector('[data-act=bkreplace]');rb.classList.remove('armed');rb.textContent='Replace everything with pasted backup';$('#bkInfo').textContent=state.albums.length+' discs in this backup'+(state.albums.some(function(a){return a.cover})?' (including cover photos)':'')+'.'+(api?' This page is about '+mb(JSON.stringify(state).length+190000)+' MB of 15 MB.':'');openModal('#mBackup');break;
-      case 'dlapp':toast('Preparing the app file…');appFile().then(function(h){dlSave('index.html',h,'Saved index.html — upload it to your GitHub repository')});break;
+      case 'dlapp':dlSave('index.html',appFileNow(),'Saved index.html — upload it to your GitHub repository, next to app-icon.png');break;
       case 'dljson':dlSave('the-stacks-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(backupObj()),'Backup file saved');break;
       case 'close':closeModals();break;
       case 'listview':ui.list=!ui.list;saveUI();renderShelves();break;
